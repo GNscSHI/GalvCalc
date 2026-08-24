@@ -455,7 +455,7 @@ class PolarizationCurvePlotter:
                                    show_corrosion_points: bool = True,
                                    xlim: Optional[Tuple[float, float]] = None,
                                    ylim: Optional[Tuple[float, float]] = None,
-                                   figsize: Tuple[float, float] = (12, 8),
+                                   figsize: Tuple[float, float] = (12, 9),
                                    title: Optional[str] = None) -> plt.Figure:
         """
         Plot polarization curves of several compositions for comparison.
@@ -507,7 +507,7 @@ class PolarizationCurvePlotter:
         self._finalize_axes(xlim=xlim, ylim=ylim,
                             log_centers=log_centers or None,
                             potential_centers=potential_centers or None)
-        plt.legend(prop={"family": "Times New Roman", "size": 16, "weight": "bold"})
+        plt.legend(prop={"family": "Times New Roman", "size": 16, "weight": "light"})
         if title:
             plt.title(title, fontsize=20, fontfamily="Times New Roman", fontweight="bold")
 
@@ -665,136 +665,7 @@ class PolarizationCurvePlotter:
 # ---------------------------------------------------------------------- #
 # Predefined Mg-based compositions
 # ---------------------------------------------------------------------- #
-# Exchange current densities (A/cm^2) of the cathodic reactions on the
-# Mg matrix and on common Mg second phases. The manuscript reports these
-# as "10e-X", which means i0 = 10^(-X).
-MG_CATHODE_CURRENT_LOG10 = {
-    "Mg": 8.078243758202708,
-    "LaMg12": 8.247522161899012,
-    "Mg2Al3": 5.667729095161651,
-    "MgZn2": 5.706912185308812,
-    "CaMg2": 11.405152326499127,
-    "Y5Mg24": 7.740551780321441,
-    "NdMg3": 9.454721303657884,
-    "Mg2Si": 8.792102970038897,
-    "CeMg12": 8.029754467287972,
-    "Mg17Al12": 10.95328903331877,
-}
-
-
-def _cathode(phase: str, name: Optional[str] = None, label: Optional[str] = None,
-             equilibrium_potential: float = -0.65, alpha: float = 0.5) -> ElectrodeParameters:
-    """Build a cathodic electrode from the predefined Mg-phase table."""
-    log10_i0 = MG_CATHODE_CURRENT_LOG10[phase]
-    return ElectrodeParameters(
-        exchange_current=10 ** -log10_i0,
-        equilibrium_potential=equilibrium_potential,  # vs SHE (pH 11)
-        alpha=alpha,
-        name=name or phase,
-        label=label or name or phase,
-        kinetic_form="mg",  # original manuscript form (no prefactor)
-    )
-
-
-def create_mg_based_compositions() -> List[Composition]:
-    """
-    Create example Mg-based compositions parameterized with the
-    DFT-derived exchange currents used in the GalvCalc manuscript.
-
-    The Mg dissolution anode uses i0 = 10^-22.2 A/cm^2, alpha_a = 0.55 and
-    n = 2. The pure-Mg anode/HER cathode area ratio is [0.158, 0.842].
-    Area ratios of the second-phase alloys are illustrative examples and
-    should be adjusted for a specific system.
-    """
-    mg_anode = ElectrodeParameters(
-        exchange_current=10 ** -22.2,
-        equilibrium_potential=-2.37,  # vs SHE
-        alpha=0.55,
-        name="Mg/Mg2+",
-        label=r"Mg/Mg$^{2+}$",
-        kinetic_form="mg",  # n = 2, exponent alpha_a * n, no prefactor
-    )
-
-    # Cathodic hydrogen evolution on the Mg matrix.
-    h_evolution = _cathode("Mg", name="H+/H2 (Mg)", label=r"H$^{+}$/H$_{2}$ (Mg)", alpha=0.77)
-
-    # Common Mg second phases acting as cathodes.
-    mg17al12_cathode = _cathode("Mg17Al12", name="Mg17Al12", label=r"Mg$_{17}$Al$_{12}$")
-    mg2al3_cathode = _cathode("Mg2Al3", name="Mg2Al3", label=r"Mg$_{2}$Al$_{3}$")
-    mgzn2_cathode = _cathode("MgZn2", name="MgZn2", label=r"MgZn$_{2}$")
-    lamg12_cathode = _cathode("LaMg12", name="LaMg12", label=r"LaMg$_{12}$")
-    camg2_cathode = _cathode("CaMg2", name="CaMg2", label=r"CaMg$_{2}$")
-    y5mg24_cathode = _cathode("Y5Mg24", name="Y5Mg24", label=r"Y$_{5}$Mg$_{24}$")
-    ndmg3_cathode = _cathode("NdMg3", name="NdMg3", label=r"NdMg$_{3}$")
-    mg2si_cathode = _cathode("Mg2Si", name="Mg2Si", label=r"Mg$_{2}$Si")
-    cemg12_cathode = _cathode("CeMg12", name="CeMg12", label=r"CeMg$_{12}$")
-
-    return [
-        Composition(
-            name="Pure Mg",
-            anode=mg_anode,
-            cathodes=[h_evolution],
-            area_ratios=[0.158, 0.842],
-        ),
-        Composition(
-            name="Mg-Al (Mg17Al12)", label=r"Mg-Al (Mg$_{17}$Al$_{12}$)",
-            anode=mg_anode,
-            cathodes=[h_evolution, mg17al12_cathode],
-            area_ratios=[0.6, 0.3, 0.1],
-        ),
-        Composition(
-            name="Mg-Al (Mg2Al3)", label=r"Mg-Al (Mg$_{2}$Al$_{3}$)",
-            anode=mg_anode,
-            cathodes=[h_evolution, mg2al3_cathode],
-            area_ratios=[0.6, 0.3, 0.1],
-        ),
-        Composition(
-            name="Mg-Zn (MgZn2)", label=r"Mg-Zn (MgZn$_{2}$)",
-            anode=mg_anode,
-            cathodes=[h_evolution, mgzn2_cathode],
-            area_ratios=[0.7, 0.2, 0.1],
-        ),
-        Composition(
-            name="Mg-La (LaMg12)", label=r"Mg-La (LaMg$_{12}$)",
-            anode=mg_anode,
-            cathodes=[h_evolution, lamg12_cathode],
-            area_ratios=[0.65, 0.25, 0.1],
-        ),
-        Composition(
-            name="Mg-Ca (CaMg2)", label=r"Mg-Ca (CaMg$_{2}$)",
-            anode=mg_anode,
-            cathodes=[h_evolution, camg2_cathode],
-            area_ratios=[0.6, 0.3, 0.1],
-        ),
-        Composition(
-            name="Mg-Y (Y5Mg24)", label=r"Mg-Y (Y$_{5}$Mg$_{24}$)",
-            anode=mg_anode,
-            cathodes=[h_evolution, y5mg24_cathode],
-            area_ratios=[0.6, 0.3, 0.1],
-        ),
-        Composition(
-            name="Mg-Nd (NdMg3)", label=r"Mg-Nd (NdMg$_{3}$)",
-            anode=mg_anode,
-            cathodes=[h_evolution, ndmg3_cathode],
-            area_ratios=[0.6, 0.3, 0.1],
-        ),
-        Composition(
-            name="Mg-Si (Mg2Si)", label=r"Mg-Si (Mg$_{2}$Si)",
-            anode=mg_anode,
-            cathodes=[h_evolution, mg2si_cathode],
-            area_ratios=[0.6, 0.3, 0.1],
-        ),
-        Composition(
-            name="Mg-Ce (CeMg12)", label=r"Mg-Ce (CeMg$_{12}$)",
-            anode=mg_anode,
-            cathodes=[h_evolution, cemg12_cathode],
-            area_ratios=[0.6, 0.3, 0.1],
-        ),
-    ]
-
-
-# ---------------------------------------------------------------------- #
-# Manuscript-style Mg second-phase comparison
+# Mg second-phase comparison
 # ---------------------------------------------------------------------- #
 # Parameters of the paper's multi-second-phase example. Exchange currents
 # are reported in the manuscript as "10e-X", i.e. i0 = 10^(-X). Area ratios
@@ -1063,28 +934,7 @@ def plot_single_polarization(composition: Composition, reference_electrode: str 
     return plotter.plot_single_composition(composition, **kwargs)
 
 
-def plot_comparison_polarization(compositions: List[Composition], reference_electrode: str = "SCE",
-                                 **kwargs) -> plt.Figure:
-    """Quickly plot and compare several compositions."""
-    plotter = PolarizationCurvePlotter(reference_electrode=reference_electrode)
-    return plotter.plot_multiple_compositions(compositions, **kwargs)
-
-
 if __name__ == "__main__":
-    compositions = create_mg_based_compositions()
-
-    fig1 = plot_single_polarization(
-        compositions[0],
-        reference_electrode="SCE",
-        xlim=(-6, 2),
-        ylim=(-3, 0),
-    )
-    plt.show()
-
-    fig2 = plot_comparison_polarization(
-        compositions,
-        reference_electrode="SCE",
-        xlim=(-8, 5),
-        ylim=(-2.7, -1.5),
-    )
+    compositions = mg_second_phase_example()
+    fig = plot_mg_second_phases(compositions, show_corrosion_points=True)
     plt.show()

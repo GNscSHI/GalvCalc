@@ -73,7 +73,7 @@ class AreaRatioAnalyzer:
 
     def _setup_fonts(self) -> None:
         """Configure publication-style fonts."""
-        self.label_font = {"family": "Times New Roman", "weight": "bold", "size": 20}
+        self.label_font = {"family": "Times New Roman", "weight": "light", "size": 20}
         self.ticks_font = fm.FontProperties(family="Times New Roman", size=14)
 
     def _convert_potential(self, potential: float) -> float:

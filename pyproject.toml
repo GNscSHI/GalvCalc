@@ -53,11 +53,6 @@ ml = [
     "scikit-learn>=1.0",
     "tabpfn>=0.1.9",
 ]
-examples = [
-    "jupyter>=1.0",
-    "nbconvert>=7.0",
-    "ipykernel>=6.0",
-]
 dev = [
     "pytest>=7.0",
     "build>=0.10",
@@ -82,14 +77,12 @@ include = ["GalvCalc*"]
 GalvCalc = [
     "core/*.yaml",
     "assets/*.png",
-    "predictor/Eads/data/*.json",
-    "predictor/Eads/data/*.xlsx",
-    "predictor/Eads/data/*.md",
-    "predictor/Eads/utils/*.pkl",
+    "predictor/Gads/data/*.json",
+    "predictor/Gads/data/*.xlsx",
+    "predictor/Gads/data/*.md",
+    "predictor/Gads/utils/*.pkl",
     "predictor/surface_properties/*.json",
     "predictor/surface_properties/models/*.pth.tar",
-    "examples/POSCAR",
-    "examples/*.poscar",
     "examples/*.vasp",
     "examples/*.csv",
     "examples/galvcalc_demo.ipynb",

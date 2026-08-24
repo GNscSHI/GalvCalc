@@ -27,6 +27,7 @@ class SurfaceProperties:
         self.bulk_structure = None
         self.surfaces = surfaces or []
         self._properties_df = None
+        self._properties_list = None
         self._surface_terminations = {}
         self.surface_energies_dict = {}
         self.work_functions_dict = {}
@@ -63,8 +64,6 @@ class SurfaceProperties:
 
         surfaces = []
         termination_counts = {}
-
-        print(f"Generating surfaces from bulk structure...")
 
         # show a progress bar with tqdm
         for slab in tqdm(slabs, desc="Creating surfaces", unit="slab"):
@@ -377,9 +376,10 @@ class SurfaceProperties:
 
             if save_csv:
                 csv_path = output_path / "wulff_results.csv"
+                file_exists = csv_path.exists() and csv_path.stat().st_size > 0
                 with open(csv_path, "a", newline='', encoding='utf-8') as csvfile:
                     writer = csv.writer(csvfile)
-                    if not csv_path.exists():
+                    if not file_exists:
                         writer.writerow(["Formula", "Avg_Surface_Energy (J/m2)", "Avg_Work_Function (eV)"])
                     writer.writerow([formula, avg_surface_energy, avg_work_function if avg_work_function else "N/A"])
 
@@ -435,7 +435,13 @@ class SurfaceProperties:
         if self._properties_df is None or 'surface_energy_J_m2' not in self._properties_df.columns:
             raise ValueError("Surface energies not calculated. Call get_properties_dataframe first.")
 
-        sorted_df = self._properties_df.sort_values('surface_energy_J_m2').head(n)
+        ranked = self._properties_df.dropna(subset=['surface_energy_J_m2'])
+        if ranked.empty:
+            raise ValueError(
+                "No surface energies available. Provide slab_energies and bulk_energy first."
+            )
+
+        sorted_df = ranked.sort_values('surface_energy_J_m2').head(n)
         stable_surfaces = []
 
         for _, row in sorted_df.iterrows():
@@ -461,7 +467,18 @@ class SurfaceProperties:
                 __file__).parent / "../predictor/surface_properties/atom_init.json"
     ) -> pd.DataFrame:
         """
-        Save all surfaces to a folder as CIF files and create a CSV file.
+        Predict the surface energy and work function of every facet with the
+        bundled CGCNN model.
+
+        The slabs are exported to CIF files in ``output_dir``, fed to the
+        CGCNN regression model, and the predicted values are stored in
+        :attr:`surface_energies_dict` / :attr:`work_functions_dict` and in
+        :attr:`_properties_df` (also returned here).
+
+        Returns:
+            pandas DataFrame with the predicted properties, or None when the
+            CGCNN predictor is not available (e.g. the ``ml`` extra is not
+            installed).
         """
         output_path = Path(output_dir)
         output_path.mkdir(parents=True, exist_ok=True)
@@ -541,6 +558,96 @@ class SurfaceProperties:
 
         return self._properties_df
 
+    def dataframe_to_facet_list(
+            self,
+            df: pd.DataFrame,
+            compound: Optional[str] = None,
+            formula_col: Optional[str] = None,
+            energy_col: Optional[str] = None,
+            wf_col: Optional[str] = None,
+            facet_col: Optional[str] = None,
+            miller_col: Optional[str] = None,
+            term_col: Optional[str] = None,
+            id_col: Optional[str] = None,
+    ) -> List[Dict[str, Any]]:
+        """
+        Convert DataFrame to facet_list format for list2dict method.
+        Auto-detects common column names if not specified.
+        """
+        if df is None:
+            return []
+
+        # Auto-detect column names
+        col_map = self._auto_detect(df, {
+            'formula': ['formula', 'Formula', 'chemical_formula'],
+            'energy': ['surface_energy_J_m2', 'surface_energy', 'Surface_energy'],
+            'wf': ['work_function_eV', 'work_function', 'Work_function'],
+            'facet': ['facet', 'Facet', 'surface_name'],
+            'miller': ['miller_index', 'Miller_index', 'hkl'],
+            'term': ['termination_index', 'termination', 'Termination'],
+            'id': ['material_id', 'Material_id', 'mp_id']
+        })
+
+        # Override with user-specified columns
+        if formula_col: col_map['formula'] = formula_col
+        if energy_col: col_map['energy'] = energy_col
+        if wf_col: col_map['wf'] = wf_col
+        if facet_col: col_map['facet'] = facet_col
+        if miller_col: col_map['miller'] = miller_col
+        if term_col: col_map['term'] = term_col
+        if id_col: col_map['id'] = id_col
+
+        # Filter by compound if specified
+        df_filtered = df.copy()
+        if compound is not None:
+            df_filtered = df_filtered[df_filtered[col_map['formula']] == compound]
+            if df_filtered.empty:
+                return []
+
+        # Build result list
+        result = []
+        for _, row in df_filtered.iterrows():
+            entry = {
+                "Formula": str(row[col_map['formula']]),
+                "Surface_energy": float(row[col_map['energy']]),
+                "Work_function": float(row[col_map['wf']]),
+            }
+
+            # Build Facet field
+            if 'facet' in col_map and col_map['facet'] in df.columns:
+                entry["Facet"] = str(row[col_map['facet']])
+            elif 'miller' in col_map and col_map['miller'] in df.columns:
+                miller_val = row[col_map['miller']]
+                if isinstance(miller_val, (tuple, list)):
+                    miller_str = ''.join(str(int(h)) for h in miller_val)
+                else:
+                    miller_str = str(miller_val)
+
+                if 'term' in col_map and col_map['term'] in df.columns:
+                    entry["Facet"] = f"{miller_str}_{row[col_map['term']]}"
+                else:
+                    entry["Facet"] = miller_str
+            else:
+                continue  # Skip if no facet identifier found
+
+            # Add material ID if available
+            if 'id' in col_map and col_map['id'] in df.columns:
+                entry["Material_id"] = str(row[col_map['id']])
+
+            result.append(entry)
+
+        return result
+
+    def _auto_detect(self, df: pd.DataFrame, candidates: Dict[str, List[str]]) -> Dict[str, str]:
+        """Auto-detect column names from candidates"""
+        mapping = {}
+        for key, names in candidates.items():
+            for name in names:
+                if name in df.columns:
+                    mapping[key] = name
+                    break
+        return mapping
+
     def _create_properties_df_from_predictions(self, results: Dict, surface_mapping: Dict[str, int]):
         """
         Create properties DataFrame from CGCNN predictions.
@@ -611,3 +718,6 @@ class SurfaceProperties:
 
         except Exception as e:
             print(f"Error creating properties DataFrame: {str(e)[:100]}")
+
+        if self._properties_df is not None:
+            self._properties_list = self.dataframe_to_facet_list(self._properties_df)

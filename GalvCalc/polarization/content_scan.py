@@ -112,22 +112,48 @@ def wt_to_vol_fraction(
     return float(vol_phase) / total_volume if total_volume > 0 else 0.0
 
 
-def mg3nd_vol_fraction(nd_wt_percent: float,
-                       rho_mg: float = 1.8,
-                       rho_nd: float = 7.01) -> float:
-    """Volume fraction of Mg3Nd in Mg-Nd alloys (Nd in weight percent)."""
-    return wt_to_vol_fraction(
-        nd_wt_percent,
-        phase_formula="Mg3Nd",
-        rho_matrix=rho_mg,
-        rho_phase=3.58,
-        matrix_element="Mg",
-        solute_element="Nd",
-        rho_solute=rho_nd,
-    )
-
-
 # ---------------------------------------------------------------------- #
+def two_phase_kinetics(
+    vol_fraction: float,
+    anode_i0: float,
+    anode_equilibrium_potential: float,
+    cathode_i0s: Sequence[float],
+    cathode_equilibrium_potential: float,
+) -> Dict[str, Any]:
+    """Kinetic parameters of a matrix + intermetallic second-phase alloy.
+    The anodically active matrix occupies ``1 - vol_fraction`` of the
+    corroding surface and the second-phase cathodes the remainder.
+    Potentials are given on the SHE scale; ``cathode_i0s`` lists the
+    exchange currents of the matrix HER cathode and of the second-phase
+    cathode, in the same order as ``area_fractions`` = [1 - vf, vf].
+
+    Parameters
+    ----------
+    vol_fraction : float
+        Volume fraction of the intermetallic second phase.
+    anode_i0 : float
+        Exchange-current density of the matrix anode (A/cm^2).
+    anode_equilibrium_potential : float
+        Equilibrium potential of the matrix anode (V vs SHE).
+    cathode_i0s : sequence of float
+        Exchange currents of the cathodic reactions (A/cm^2).
+    cathode_equilibrium_potential : float
+        Equilibrium potential of the cathodic reactions (V vs SHE).
+    Returns
+    -------
+    dict
+        Parameter dictionary consumed by :func:`scan_corrosion_vs_content`.
+    """
+    return {
+        "anode_i0": anode_i0,
+        "anode_equilibrium_potential": anode_equilibrium_potential,
+        "cathode_i0s": list(cathode_i0s),
+        "cathode_equilibrium_potential": cathode_equilibrium_potential,
+        "area_fractions": [1.0 - vol_fraction, vol_fraction],
+        "vol_fraction": vol_fraction,
+    }
+
+
 # Corrosion point versus anode area ratio
 # ---------------------------------------------------------------------- #
 @dataclass
@@ -376,26 +402,3 @@ def scan_corrosion_vs_content(
         rows.append(row)
 
     return pd.DataFrame(rows)
-
-
-def mg3nd_kinetics(nd_wt_percent: float, vol_fraction: float) -> Dict[str, Any]:
-    """
-    Kinetic parameters of the Mg-Nd example at a given Nd content.
-
-    This reproduces the fitted parameters used in the manuscript example:
-    the anode exchange current drops from 6e-23 A/cm^2 (pure Mg) to
-    3e-23 A/cm^2 once the Mg3Nd phase appears, and the equilibrium
-    potential shifts linearly with the solute remaining in the alpha phase.
-    """
-    solute_in_alpha = min(nd_wt_percent, 0.0)
-    anode_i0 = 6e-23 if nd_wt_percent <= 0 else 3e-23
-    anode_equilibrium_potential = -2.37 + solute_in_alpha * (0.0020) / 10.0
-
-    return {
-        "anode_i0": anode_i0,
-        "anode_equilibrium_potential": anode_equilibrium_potential,
-        "cathode_i0s": [10 ** -8.1, 10 ** -8.732],
-        "cathode_equilibrium_potential": -0.61,
-        "area_fractions": [1.0 - vol_fraction, vol_fraction],
-        "vol_fraction": vol_fraction,
-    }

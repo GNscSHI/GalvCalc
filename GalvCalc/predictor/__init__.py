@@ -25,8 +25,8 @@ def predict(*args, **kwargs):
     """Predict hydrogen adsorption energies with the TabPFN model.
 
     Lazy wrapper around
-    :func:`GalvCalc.predictor.Eads.utils.ActiveLearningPred.predict`.
+    :func:`GalvCalc.predictor.Gads.utils.ActiveLearningPred.predict`.
     """
-    from GalvCalc.predictor.Eads.utils.ActiveLearningPred import predict as _predict
+    from GalvCalc.predictor.Gads.utils.ActiveLearningPred import predict as _predict
 
     return _predict(*args, **kwargs)

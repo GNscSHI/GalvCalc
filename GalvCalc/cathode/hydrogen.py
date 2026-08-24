@@ -196,110 +196,6 @@ class AdsorptionManager:
         else:
             raise ValueError(f"Unsupported adsorbate: {adsorbate}")
 
-    def calculate_adsorption_energies(
-            self,
-            adsorbate: str = "H",
-            surface_names: Optional[List[str]] = None,
-            **kwargs
-    ) -> Dict[str, Dict[int, float]]:
-        """
-        Calculate adsorption energies for all generated adsorbed structures.
-
-        Args:
-            adsorbate: Adsorbate species.
-            surface_names: List of surface names to process.
-
-        Returns:
-            Dictionary:
-                surface_name -> {site_index: adsorption_energy}
-        """
-        try:
-            from ..predictor.Eads.utils.ActiveLearningPred import predict
-        except ImportError:
-            raise ImportError(
-                "ActiveLearningPred.predict not found. "
-                "Ensure utils module is available."
-            )
-
-        # Ensure structures are generated
-        if not self._adsorbed_structures:
-            self.generate_adsorbed_structures(adsorbate, surface_names)
-
-        if surface_names is None:
-            surfaces_to_process = self.surfaces
-        else:
-            surfaces_to_process = [
-                s for s in self.surfaces
-                if s.full_name in surface_names
-            ]
-
-        if not surfaces_to_process:
-            print("No surfaces to process")
-            return {}
-
-        print("Calculating adsorption energies...")
-
-        # ==================================================
-        # Collect ALL structures
-        # ==================================================
-        all_structures = []
-        mapping = []  # (surface_name, site_idx)
-
-        for surface in surfaces_to_process:
-
-            surface_name = surface.full_name
-
-            if surface_name not in self._adsorbed_structures:
-                continue
-
-            surface_structures = self._adsorbed_structures[surface_name]
-
-            for site_idx, adsorbed_structure in surface_structures.items():
-                all_structures.append(adsorbed_structure)
-                mapping.append((surface_name, site_idx))
-
-        if len(all_structures) == 0:
-            print("No adsorption structures found.")
-            return {}
-
-        # ==================================================
-        # Batch prediction (ONLY ONCE)
-        # ==================================================
-        try:
-            predictions = predict(all_structures)
-
-        except Exception as e:
-            print(f"Prediction failed: {e}")
-
-            self._adsorption_energies = {}
-
-            for surface_name, site_idx in mapping:
-                self._adsorption_energies.setdefault(surface_name, {})
-                self._adsorption_energies[surface_name][site_idx] = None
-
-            return self._adsorption_energies
-
-        # ==================================================
-        # Recover dictionary
-        # ==================================================
-        self._adsorption_energies = {}
-
-        for (surface_name, site_idx), pred in zip(mapping, predictions):
-            self._adsorption_energies.setdefault(surface_name, {})
-
-            self._adsorption_energies[surface_name][site_idx] = float(pred)
-
-        successful = sum(
-            1
-            for energies in self._adsorption_energies.values()
-            for e in energies.values()
-            if e is not None
-        )
-
-        print(f"Calculated energies for {successful} sites")
-
-        return self._adsorption_energies
-
     # ========== DATA FORMATTING METHODS ==========
 
     def get_formatted_data(self) -> Dict:
@@ -352,13 +248,13 @@ class AdsorptionManager:
                             filename = f"H{site_idx}.vasp"
 
                             # Get adsorption energy and convert to Python float
-                            eads = self._adsorption_energies.get(surface_name, {}).get(site_idx, None)
-                            if eads is not None:
-                                eads = float(eads) if hasattr(eads, '__float__') else eads
+                            Gads = self._adsorption_energies.get(surface_name, {}).get(site_idx, None)
+                            if Gads is not None:
+                                Gads = float(Gads) if hasattr(Gads, '__float__') else Gads
 
                             sites_dict[site_key][filename] = {
                                 "POSCAR": structure.to(fmt="poscar"),
-                                "Eads": eads
+                                "Gads": Gads
                             }
 
                     if sites_dict:
@@ -373,7 +269,7 @@ class AdsorptionManager:
             self,
             output_file: Union[str, Path] = "adsorption_data.json",
             indent: int = 2
-    ) -> Path:
+    ) -> None:
         """
         Save adsorption data in the specified format to JSON file
 
@@ -400,7 +296,7 @@ class AdsorptionManager:
         except Exception as e:
             print(f"Error saving JSON file: {str(e)[:50]}")
 
-        return output_path
+        return None
 
     # ========== FILE SAVING METHODS ==========
 
@@ -479,17 +375,17 @@ class AdsorptionManager:
                             saved_files += 1
 
                             # Get adsorption energy if available
-                            eads = self._adsorption_energies.get(surface_name, {}).get(site_idx, None)
+                            Gads = self._adsorption_energies.get(surface_name, {}).get(site_idx, None)
 
                             # Convert float32 to Python float if necessary
-                            if eads is not None:
-                                eads = float(eads)
+                            if Gads is not None:
+                                Gads = float(Gads)
 
                             # Add to sites dictionary
                             sites_dict[str(site_idx)] = {
                                 filename: {
                                     "POSCAR": structure.to(fmt="poscar"),
-                                    "Eads": eads
+                                    "Gads": Gads
                                 }
                             }
 
@@ -564,7 +460,7 @@ class AdsorptionManager:
             Dictionary containing formatted adsorption data
         """
         try:
-            from ..predictor.Eads.utils.ActiveLearningPred import predict
+            from ..predictor.Gads.utils.ActiveLearningPred import predict
         except ImportError:
             raise ImportError(
                 "ActiveLearningPred.predict not found. Ensure utils module is available."
@@ -617,12 +513,10 @@ class AdsorptionManager:
                 successful_energies += 1
 
         except Exception as e:
-
-            print(f"Prediction failed: {e}")
-
-            for surface_name, site_idx in mapping:
-                self._adsorption_energies.setdefault(surface_name, {})
-                self._adsorption_energies[surface_name][site_idx] = None
+            raise RuntimeError(
+                f"Adsorption-energy prediction failed for "
+                f"{len(all_structures)} structure(s): {e}"
+            ) from e
 
         print(f"Calculated {successful_energies}/{total_energies} adsorption energies")
 
@@ -804,6 +698,13 @@ class AdsorptionManager:
 
     def _generate_visualizations(self, output_path: Path):
         """Generate visualization files using Surface.visualize_adsorption_sites method"""
+        import matplotlib.pyplot as plt
+
+        # Publication-style defaults: Times New Roman with STIX math fonts
+        plt.rcParams['font.family'] = 'Times New Roman'
+        plt.rcParams['mathtext.fontset'] = 'stix'
+        plt.rcParams['font.size'] = 12
+
         viz_dir = output_path / "visualizations"
         viz_dir.mkdir(parents=True, exist_ok=True)
 
@@ -942,21 +843,22 @@ class AdsorptionManager:
                     if surface_name in self._adsorption_energies:
                         energy = self._adsorption_energies[surface_name].get(site_counter + 1, None)
                         if energy is not None:
-                            label = f'Site {site_counter + 1}: {energy:.2f} eV'
+                            label = f'H{site_counter + 1}: {energy:.2f} eV'
 
                     ax.plot(x, y,
                             marker='X',
-                            markersize=12,
-                            markeredgewidth=1,
+                            markersize=14,
+                            markeredgewidth=1.5,
                             markeredgecolor='black',
                             markerfacecolor=color,
                             linestyle='',
-                            zorder=10000,
+                            zorder=1e10,  # keep the markers on top of everything
                             label=label)
 
                     site_counter += 1
 
-            ax.set_title(f"Adsorption Sites on {surface_name}", fontsize=14, fontweight='bold', pad=15)
+            ax.tick_params(axis='both', labelsize=17)
+            ax.set_title(surface_name, fontsize=22, fontweight='normal', pad=15)
 
             # Add colorbar if needed
             if any(c != 'black' for c in site_colors):
@@ -972,9 +874,10 @@ class AdsorptionManager:
                         unique[l] = h
 
                 if unique:
-                    ax.legend(unique.values(), unique.keys(),
-                              loc='upper left', bbox_to_anchor=(-0.32, 1),
-                              fontsize=11, framealpha=0.9)
+                    legend = ax.legend(unique.values(), unique.keys(),
+                                       loc='upper left', bbox_to_anchor=(0.02, 1),
+                                       fontsize=14, framealpha=0.9)
+                    legend.set_zorder(1e10)
 
             plt.tight_layout()
 
@@ -1009,12 +912,12 @@ class AdsorptionManager:
             cmap = cm.RdYlBu_r
             norm = Normalize(vmin=min_energy, vmax=max_energy)
 
-            cax = ax.inset_axes([1.05, 0.15, 0.05, 0.7])
+            cax = ax.inset_axes([1.05, 0.15, 0.04, 0.7])
             cb = ColorbarBase(cax, cmap=cmap, norm=norm,
                               orientation='vertical')
 
-            cb.set_label('Adsorption Energy (eV)', fontsize=16, labelpad=10)
-            cb.ax.tick_params(labelsize=12)
+            cb.set_label('Adsorption free energy (eV)', fontsize=22, labelpad=10)
+            cb.ax.tick_params(labelsize=17)
 
         except Exception:
             pass
@@ -1133,12 +1036,12 @@ class AdsorptionManager:
             # H8 -> 8
             site_index = int(str(row["ads_position"]).replace("H", ""))
 
-            eads = float(row["Eads"])
+            Gads = float(row["Gads"])
 
             if surface_name not in adsorption_energies:
                 adsorption_energies[surface_name] = {}
 
-            adsorption_energies[surface_name][site_index] = eads
+            adsorption_energies[surface_name][site_index] = Gads
 
         return adsorption_energies
 

@@ -8,11 +8,9 @@ from .curve_plot import (
     ElectrodeParameters,
     Composition,
     PolarizationCurvePlotter,
-    create_mg_based_compositions,
     mg_second_phase_example,
     plot_mg_second_phases,
     plot_single_polarization,
-    plot_comparison_polarization
 )
 
 from .area_ratio import (
@@ -28,6 +26,5 @@ from .content_scan import (
     max_corrosion_in_domain,
     scan_corrosion_vs_content,
     wt_to_vol_fraction,
-    mg3nd_vol_fraction,
-    mg3nd_kinetics,
+    two_phase_kinetics,
 )

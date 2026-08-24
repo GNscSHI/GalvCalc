@@ -12,6 +12,18 @@ from tabpfn import TabPFNRegressor
 import pymatgen.core as mg
 from pymatgen.core.periodic_table import Element
 
+# The TabPFN model is loaded from the local model cache (downloaded on first
+# use; afterwards it runs offline). No credentials are bundled with the
+# package. If your download is license-gated, set the TABPFN_TOKEN
+# environment variable before importing this module.
+TABPFN_TOKEN = os.environ.get("TABPFN_TOKEN")
+if TABPFN_TOKEN:
+    try:
+        import tabpfn_client
+        tabpfn_client.set_access_token(TABPFN_TOKEN)
+    except ImportError:
+        pass
+
 def target_atom_number(struct):
     for i in range(len(struct)):
         if str(struct[i]).split()[-1] == 'H':
@@ -398,12 +410,13 @@ def predict(adsorption_structures):
 
     X_test = df_new[features]
     model = TabPFNRegressor(
-        random_state=42
+        random_state=42,
+        ignore_pretraining_limits=True
     )
     model.fit(X_train, y_train)
 
     y_pred = model.predict(X_test)
-    if hasattr(y_pred, "detach"):  # torch.Tensor
+    if hasattr(y_pred, "detach"):
         y_pred = y_pred.detach().cpu().numpy()
 
     y_pred = y_pred + 0.19

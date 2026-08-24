@@ -163,7 +163,7 @@ class Bulk(Structure):
         return float(E)
 
     def basic_properties(self) -> Dict:
-        """Calculate basic electrochemical properties"""
+        """Output basic properties"""
         volume = self.volume
         density = self.density
         formula = self.composition.reduced_formula
@@ -488,7 +488,7 @@ class Surface(Slab):
             (fig, ax) tuple of the created matplotlib figure and axes.
         """
         try:
-            from pymatgen.analysis.adsorption import AdsorbateSiteFinder, plot_slab
+            from pymatgen.analysis.adsorption import AdsorbateSiteFinder, get_rot, plot_slab
             import matplotlib.pyplot as plt
 
             # locate adsorption sites
@@ -499,22 +499,25 @@ class Surface(Slab):
             # create the figure
             fig, ax = plt.subplots(figsize=(8, 6))
 
-            # draw the slab
-            plot_slab(self, ax, adsorption_sites=adsorption_sites, draw_unit_cell=draw_unit_cell, **kwargs)
+            # draw the slab (pymatgen reorients the slab for display, so the
+            # adsorption-site coordinates must be rotated the same way)
+            plot_slab(self, ax, adsorption_sites=False, draw_unit_cell=draw_unit_cell, **kwargs)
 
             # draw the adsorption sites
             if 'all' in adsorption_sites and show_all_sites:
+                symm_op = get_rot(self)
                 for i, site in enumerate(adsorption_sites['all']):
+                    x, y = symm_op.operate(site)[:2]
                     if highlight_index is not None and (i + 1) == highlight_index:
                         # highlight the requested site
-                        ax.scatter(site[0], site[1],
+                        ax.scatter(x, y,
                                    c=highlight_color, marker='X',
                                    s=marker_size * 2, zorder=1000,
                                    label=f'Site {highlight_index}')
                         ax.legend()
                     else:
                         # regular sites
-                        ax.scatter(site[0], site[1],
+                        ax.scatter(x, y,
                                    c=normal_color, marker='x',
                                    s=marker_size, zorder=1000,
                                    alpha=1)

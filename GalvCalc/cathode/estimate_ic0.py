@@ -23,14 +23,14 @@ from pymatgen.core import Structure
 REFERENCE_WORK_FUNCTION = 3.614
 
 # Dimensionless prefactor of the BEP-type exchange-current expression.
-I0_PREFACTOR = 10**10.5
+C0 = 10 ** 10.5
 
 # Site-record keys that may carry the adsorption free energy. "Gads" is the
 # native key of the current pipeline; "Eads" is kept for legacy notebooks.
 _ADSORPTION_ENERGY_KEYS = ("Gads", "Eads")
 
 
-def ic0(delta_G: Optional[float] = None, pH: float = 11.0, wf: float = REFERENCE_WORK_FUNCTION) -> float:
+def ic0_mg(delta_G: Optional[float] = None, wf: float = REFERENCE_WORK_FUNCTION) -> float:
     """
     Estimate the exchange current density of hydrogen evolution from a
     hydrogen adsorption free energy using a BEP-type relation.
@@ -41,11 +41,6 @@ def ic0(delta_G: Optional[float] = None, pH: float = 11.0, wf: float = REFERENCE
         Hydrogen adsorption free energy (eV) of the active site. The value
         is aligned to the facet work function using REFERENCE_WORK_FUNCTION
         as the reference level.
-    pH : float
-        Solution pH. Kept in the signature for consistency with the
-        electrochemical conventions of the manuscript; the Nernst-type pH
-        dependence enters through the equilibrium potential (handled by the
-        polarization module) rather than through i0 itself.
     wf : float
         Work function of the facet (eV).
 
@@ -69,57 +64,20 @@ def ic0(delta_G: Optional[float] = None, pH: float = 11.0, wf: float = REFERENCE
     if delta_G < 0:
         # Strong-binding branch of the BEP relation.
         Ea = -1.19 * delta_G + 0.58
-        i0 = e * I0_PREFACTOR * (k * T / h) / (1 + math.exp(-delta_G / kT)) * math.exp(-Ea / kT)
+        i0 = e * C0 * (k * T / h) / (1 + math.exp(-delta_G / kT)) * math.exp(-Ea / kT)
     else:
         # Weak-binding branch of the BEP relation.
         Ea = 0.51 * delta_G + 0.72
         i0 = (
-            e
-            * I0_PREFACTOR
-            * (k * T / h)
-            / (1 + math.exp(-delta_G / kT))
-            * math.exp(-delta_G / kT)
-            * math.exp(-Ea / kT)
+                e
+                * C0
+                * (k * T / h)
+                / (1 + math.exp(-delta_G / kT))
+                * math.exp(-delta_G / kT)
+                * math.exp(-Ea / kT)
         )
     return i0
 
-
-def ic0_mg(
-    delta_H: float = 0.0,
-    delta_G: Optional[float] = None,
-    correction: float = 0.19,
-    wf: float = REFERENCE_WORK_FUNCTION,
-) -> Tuple[float, float]:
-    """
-    Backward-compatible wrapper around :func:`ic0`.
-
-    The legacy interface accepts adsorption enthalpies (``delta_H``) together
-    with an entropy-type correction and returns both i0 and the
-    work-function-aligned adsorption free energy.
-
-    Parameters
-    ----------
-    delta_H : float
-        Hydrogen adsorption enthalpy (eV).
-    delta_G : float, optional
-        Hydrogen adsorption free energy (eV). When given, it takes
-        precedence over ``delta_H``.
-    correction : float
-        Free-energy correction applied to ``delta_H`` (eV).
-    wf : float
-        Work function of the facet (eV).
-
-    Returns
-    -------
-    tuple
-        ``(i0, delta_G_aligned)`` where ``delta_G_aligned`` is the adsorption
-        free energy after the work-function alignment.
-    """
-    if delta_G is None:
-        delta_G = delta_H + correction if delta_H else 0.0
-    i0 = ic0(delta_G=delta_G, wf=wf)
-    delta_G_aligned = delta_G - (wf - REFERENCE_WORK_FUNCTION)
-    return i0, delta_G_aligned
 
 
 class facet_dependant_property:
@@ -368,8 +326,7 @@ class facet_dependant_property:
         prop_dict: Dict[str, Any],
         compound: Union[str, Structure],
         correction: float = 0,
-        pH: float = 11,
-        ads_criteria: str = "lowest",
+        ads_criteria: str = "largest",
     ) -> float:
         """
         Calculate the Wulff-shape weighted exchange current density.
@@ -391,13 +348,12 @@ class facet_dependant_property:
         correction : float
             Extra free-energy correction (eV) added to every adsorption
             energy (default 0).
-        pH : float
-            Solution pH.
         ads_criteria : str
             Site-selection rule:
 
             * ``'lowest'``: most negative adsorption free energy.
-            * ``'near_zero'``: site with the largest exchange current density.
+            * ``'largest'`` (or the legacy ``'near_zero'``): site with the
+              largest exchange current density.
             * ``'average'``: mean i0 over all sites of the most stable
               termination.
 
@@ -448,21 +404,25 @@ class facet_dependant_property:
                 if number != numbers[index_order.index(index)]:
                     continue
 
+                # 'near_zero' is kept as a legacy alias for 'largest'.
+                if ads_criteria == "near_zero":
+                    ads_criteria = "largest"
+
                 if ads_criteria == "lowest":
                     energies = [e for e in (self._site_energy(s) for s in facet.values()) if e is not None]
                     if not energies:
                         raise ValueError(f"No adsorption energy found on facet {index}_{number}.")
                     Gads = min(energies)
-                    i_c = ic0(delta_G=Gads + correction, pH=pH, wf=wf)
+                    i_c = ic0_mg(delta_G=Gads + correction, wf=wf)
 
-                elif ads_criteria == "near_zero":
+                elif ads_criteria == "largest":
                     i0_max = -np.inf
                     Gads = None
                     for site in facet.values():
                         energy = self._site_energy(site)
                         if energy is None:
                             continue
-                        i0 = ic0(delta_G=energy + correction, pH=pH, wf=wf)
+                        i0 = ic0_mg(delta_G=energy + correction, wf=wf)
                         if i0 > i0_max:
                             i0_max = i0
                             Gads = energy
@@ -475,7 +435,7 @@ class facet_dependant_property:
                     for site in facet.values():
                         energy = self._site_energy(site)
                         if energy is not None:
-                            i_list.append(ic0(delta_G=energy + correction, pH=pH, wf=wf))
+                            i_list.append(ic0_mg(delta_G=energy + correction, wf=wf))
                     if not i_list:
                         raise ValueError(f"No adsorption energy found on facet {index}_{number}.")
                     i_c = float(np.mean(i_list))
@@ -541,55 +501,3 @@ class facet_dependant_property:
 
         weighted_wf = sum(np.array(weights) * np.array(work_function) * 0.01)
         return float(weighted_wf), work_function
-
-
-def one_facet_property(
-    facet_data: pd.DataFrame,
-    ads_criteria: str = "near_zero",
-    systems: str = "Mg",
-) -> Tuple[float, float]:
-    """
-    Calculate the electrochemical hydrogen-evolution descriptor of a single
-    facet from its adsorption-site data.
-
-    Parameters
-    ----------
-    facet_data : pandas.DataFrame
-        DataFrame with per-site adsorption data. Expected columns:
-        ``Eads`` (eV) and ``work_function`` (eV).
-    ads_criteria : str
-        ``'near_zero'`` selects the site with the largest exchange current
-        density; ``'lowest'`` selects the site with the most negative
-        adsorption free energy.
-    systems : str
-        Material system. Only ``'Mg'`` is currently implemented.
-
-    Returns
-    -------
-    tuple
-        ``(log10(i0), delta_G)`` of the selected site.
-    """
-    if systems != "Mg":
-        raise NotImplementedError("Only the 'Mg' system is currently implemented.")
-
-    i0_list = []
-    Gads_list = []
-
-    for _, row in facet_data.iterrows():
-        eads = row["Eads"]
-        wf = row.get("work_function", REFERENCE_WORK_FUNCTION)
-        i0, delta_G = ic0_mg(delta_H=eads, wf=wf)
-        i0_list.append(i0)
-        Gads_list.append(delta_G)
-
-    if ads_criteria == "near_zero":
-        i0_max = np.array(i0_list).max()
-        max_index = np.array(i0_list).argmax()
-        return float(np.log10(i0_max)), Gads_list[max_index]
-
-    if ads_criteria == "lowest":
-        Gads_min = np.array(Gads_list).min()
-        min_index = np.array(Gads_list).argmin()
-        return float(np.log10(i0_list[min_index])), Gads_min
-
-    raise ValueError(f"Unknown ads_criteria: {ads_criteria}")
