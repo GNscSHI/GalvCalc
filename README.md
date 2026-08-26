@@ -41,11 +41,8 @@ and Hydrogen Evolution Kinetics"*.
 - Full pipeline: bulk crystal → slab generation → Wulff shape →
   facet-weighted descriptors → corrosion polarization curves.
 - Nernst-equation equilibrium potentials for arbitrary ion combinations (Mg,
-  Fe, Zn, Al, ...), backed by a bundled database of aqueous-ion formation
-  free energies.
+  Fe, Zn, Al, ...), backed by a bundled database of aqueous-ion chemical potentials.
 - Calibrated Butler–Volmer kinetics for both Mg- and Fe-based systems.
-- DFT-grounded second-phase exchange currents for nine common Mg-alloy
-  intermetallics (Mg<sub>17</sub>Al<sub>12</sub>, Mg<sub>2</sub>Al<sub>3</sub>, MgZn<sub>2</sub>, LaMg<sub>12</sub>, CaMg<sub>2</sub>, Y<sub>5</sub>Mg<sub>24</sub>, NdMg<sub>3</sub>, Mg<sub>2</sub>Si, CeMg<sub>12</sub>).
 - CGCNN prediction of surface energies and work functions, and
   TabPFN-based prediction of hydrogen adsorption free energies.
 
