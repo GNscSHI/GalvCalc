@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "GalvCalc"
-version = "1.0.2"
+version = "1.0.3.dev0"
 description = "A computational framework for modeling micro-galvanic corrosion of alloys with coupled anodic dissolution and hydrogen evolution kinetics"
 readme = "README.md"
 requires-python = ">=3.9"
@@ -51,7 +51,7 @@ defects = [
 ml = [
     "torch>=1.10",
     "scikit-learn>=1.0",
-    "tabpfn>=0.1.9",
+    "tabpfn>=2.2.1,<2.3",
 ]
 dev = [
     "pytest>=7.0",
@@ -76,6 +76,11 @@ include = ["GalvCalc*"]
 [tool.setuptools.package-data]
 GalvCalc = [
     "core/*.yaml",
+    "paper_figures/*.md",
+    "paper_figures/data/*.csv",
+    "paper_figures/data/*.json",
+    "paper_figures/source_notebooks/*.json",
+    "paper_figures/*.txt",
     "assets/*.png",
     "predictor/Gads/data/*.json",
     "predictor/Gads/data/*.xlsx",

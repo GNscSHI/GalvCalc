@@ -195,6 +195,9 @@ priorlabs/
 /galv.tif
 
 # Local build & packaging artifacts
+/build_out/
+/_venv/
+/.idea/
 /build/
 /dist/
 /dist_new/
@@ -204,3 +207,4 @@ priorlabs/
 /_legend_test.png
 /_mg_phases_test.png
 GalvCalc/examples/demo_output/_wtest.txt
+/paper_output/

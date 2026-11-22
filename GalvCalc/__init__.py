@@ -29,7 +29,7 @@ for _stream in (sys.stdout, sys.stderr):
         pass
 del _stream
 
-__version__ = "1.0.0"
+__version__ = "1.0.3.dev0"
 __author__ = "Gaoning Shi"
 __email__ = "gaoning_shi@sjtu.edu.cn"
 

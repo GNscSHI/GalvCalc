@@ -22,61 +22,54 @@ from pymatgen.core import Structure
 # energies across facets with different work functions.
 REFERENCE_WORK_FUNCTION = 3.614
 
-# Dimensionless prefactor of the BEP-type exchange-current expression.
-C0 = 10 ** 10.5
+# Effective areal site prefactor (cm^-2), not an independently measured density.
+LEGACY_C0 = 10 ** 10.5
+C0 = 6.0e10
 
 # Site-record keys that may carry the adsorption free energy. "Gads" is the
 # native key of the current pipeline; "Eads" is kept for legacy notebooks.
 _ADSORPTION_ENERGY_KEYS = ("Gads", "Eads")
 
 
-def ic0_mg(delta_G: Optional[float] = None, wf: float = REFERENCE_WORK_FUNCTION) -> float:
+def ic0_mg(delta_G: Optional[float] = None, wf: float = REFERENCE_WORK_FUNCTION, *, site_prefactor: float = C0) -> float:
+    """Return the historical empirical Mg HER descriptor (A/cm^2).
+
+    The plotting implementation is retained as a Norskov-type thermochemical
+    factor multiplied by a material-dependent effective kinetic coefficient.
+    Revised Eq. (5) describes this implementation. The factor is not the
+    reactant population of an explicit forward Heyrovsky elementary step.
+    With theta_H = 1 / (1 + exp(g/kT)), the implemented factor is
+    F_N = 1 / (1 + exp(abs(g)/kT)): it equals 1-theta_H for g<0
+    and theta_H for g>=0. The logarithmic implementation below avoids
+    overflow and does not evaluate a different coverage convention.
+    Yang and Saidi (2022), DOI: 10.1021/acs.jpclett.2c01411, Eqs. (9)-(10),
+    give a precedent for this factorization with a redefined coefficient.
+    Xu's calculated forward-barrier dependence is transferred to the effective
+    coefficient as an additional approximation; no exact microkinetic
+    equivalence or independent equilibrium-rate validation is implied.
+
+    delta_G is a free energy in eV; do not add the thermal correction twice.
+    The work-function alignment has unit slope, an approximation for
+    intermetallics. C0=6.0e10 cm^-2 is a common empirically calibrated
+    effective prefactor, not a measured crystallographic site density.
+    LEGACY_C0 retains the archived 10^10.5 cm^-2 normalization.
+    BEP coefficients are
+    (0.51, 0.72 eV) and (-1.19, 0.58 eV).
     """
-    Estimate the exchange current density of hydrogen evolution from a
-    hydrogen adsorption free energy using a BEP-type relation.
-
-    Parameters
-    ----------
-    delta_G : float
-        Hydrogen adsorption free energy (eV) of the active site. The value
-        is aligned to the facet work function using REFERENCE_WORK_FUNCTION
-        as the reference level.
-    wf : float
-        Work function of the facet (eV).
-
-    Returns
-    -------
-    float
-        Exchange current density i0 (A/cm^2).
-    """
-    if delta_G is None:
-        raise ValueError("delta_G must be provided (in eV).")
-
-    e = con.e
-    k = con.k
-    h = con.h
+    if delta_G is None or not np.isfinite(delta_G) or not np.isfinite(wf):
+        raise ValueError("finite delta_G and wf must be provided in eV")
+    if not np.isfinite(site_prefactor) or site_prefactor<=0:
+        raise ValueError("site_prefactor must be positive and finite")
     T = 298.15
-    kT = k * T / e
-
-    # Align the adsorption free energy to the facet work function.
-    delta_G = delta_G - (wf - REFERENCE_WORK_FUNCTION)
-
-    if delta_G < 0:
-        # Strong-binding branch of the BEP relation.
-        Ea = -1.19 * delta_G + 0.58
-        i0 = e * C0 * (k * T / h) / (1 + math.exp(-delta_G / kT)) * math.exp(-Ea / kT)
+    kT = con.k * T / con.e
+    g = delta_G - (wf - REFERENCE_WORK_FUNCTION)
+    if g < 0:
+        barrier = -1.19 * g + 0.58
+        log_factor = -np.logaddexp(0.0, -g / kT)  # log(1 - theta_H)
     else:
-        # Weak-binding branch of the BEP relation.
-        Ea = 0.51 * delta_G + 0.72
-        i0 = (
-                e
-                * C0
-                * (k * T / h)
-                / (1 + math.exp(-delta_G / kT))
-                * math.exp(-delta_G / kT)
-                * math.exp(-Ea / kT)
-        )
-    return i0
+        barrier = 0.51 * g + 0.72
+        log_factor = -np.logaddexp(0.0, g / kT)  # log(theta_H)
+    return float(np.exp(np.log(con.e * site_prefactor * con.k * T / con.h) + log_factor - barrier / kT))
 
 
 

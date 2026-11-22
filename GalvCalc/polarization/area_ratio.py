@@ -132,40 +132,32 @@ class AreaRatioAnalyzer:
                               cathode_current: np.ndarray, params: AreaRatioParameters,
                               anode_area_ratio: float) -> Tuple[float, float]:
         """Locate the corrosion potential and current for a given area ratio."""
-        total_current = anode_current + cathode_current
-        min_idx = np.argmin(np.abs(total_current))
-
-        delta = abs(total_current)[min_idx]
-        E_corr_ret = potential_range[min_idx]
-        I_corr_ret = anode_current[min_idx]
-
-        # Refine the corrosion point on a dense potential grid.
-        for E_corr in np.linspace(params.anode_equilibrium_potential,
-                                  params.cathode_equilibrium_potential, 10000):
-            delta_new = self._butler_volmer_anode(np.array([E_corr]), params, anode_area_ratio)[0]
-
-            # Hydrogen-evolution cathode on the matrix.
-            delta_new += self._butler_volmer_cathode(
-                np.array([E_corr]), params,
-                params.cathode_exchange_currents[0], params.cathode_alpha,
-                params.area_fractions[0] * (1 - anode_area_ratio)
-            )[0]
-
-            # Second-phase cathode, when present.
-            if len(params.cathode_exchange_currents) > 1:
-                delta_new += self._butler_volmer_cathode(
-                    np.array([E_corr]), params,
-                    params.cathode_exchange_currents[1], params.second_phase_alpha,
-                    params.area_fractions[1]
-                )[0]
-
-            delta_new = abs(delta_new)
-            if delta_new < delta:
-                delta = delta_new
-                E_corr_ret = E_corr
-                I_corr_ret = self._butler_volmer_anode(np.array([E_corr]), params, anode_area_ratio)[0]
-
-        return E_corr_ret, I_corr_ret
+        from .content_scan import _corrosion_point_for_ratio
+        # Share the charge-balance solver, so reference conversion and all
+        # transfer coefficients have the same meaning in every scan API.
+        from . import content_scan as cs
+        if self.temperature != cs.TEMPERATURE:
+            # Use local kinetics for non-default temperatures.
+            from scipy.optimize import brentq
+            def anode(e):
+                return self._butler_volmer_anode(np.asarray(e), params, anode_area_ratio)
+            def net(e):
+                cur = anode(e)
+                alphas = [params.cathode_alpha, params.second_phase_alpha]
+                for j, i0 in enumerate(params.cathode_exchange_currents):
+                    area = params.area_fractions[j] * (1-anode_area_ratio) if j == 0 else params.area_fractions[j]
+                    cur += self._butler_volmer_cathode(np.asarray(e), params, i0, alphas[j], area)
+                return float(cur)
+            e = brentq(net, self._convert_potential(params.anode_equilibrium_potential),
+                       self._convert_potential(params.cathode_equilibrium_potential))
+            return e, float(anode(e))
+        return _corrosion_point_for_ratio(
+            anode_area_ratio, params.anode_exchange_current,
+            self._convert_potential(params.anode_equilibrium_potential),
+            params.cathode_exchange_currents,
+            self._convert_potential(params.cathode_equilibrium_potential),
+            [params.cathode_alpha, params.second_phase_alpha][:len(params.cathode_exchange_currents)],
+            params.area_fractions, len(potential_range), params.anode_alpha)
 
     def analyze_area_ratio(self, params: AreaRatioParameters,
                            anode_ratio_range: Tuple[float, float] = (0.01, 1.0),

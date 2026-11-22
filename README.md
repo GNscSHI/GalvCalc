@@ -42,7 +42,7 @@ and Hydrogen Evolution Kinetics"*.
   facet-weighted descriptors → corrosion polarization curves.
 - Nernst-equation equilibrium potentials for arbitrary ion combinations (Mg,
   Fe, Zn, Al, ...), backed by a bundled database of aqueous-ion chemical potentials.
-- Calibrated Butler–Volmer kinetics for both Mg- and Fe-based systems.
+- Empirical Mg kinetics and an illustrative Fe kinetic parameterization.
 - CGCNN prediction of surface energies and work functions, and
   TabPFN-based prediction of hydrogen adsorption free energies.
 
@@ -219,7 +219,7 @@ from GalvCalc.polarization.area_ratio import (
 # Fe-based system: n = 1, exponent (alpha_a + 1) * n, prefactor 2
 anode = ElectrodeParameters(4.1e-8, -0.44, 0.5, name="Fe/Fe2+", kinetic_form="fe")
 cathode = ElectrodeParameters(7.9e-8, -0.059, 0.5, name="H+/H2", kinetic_form="fe")
-comp = Composition("Fe", anode=anode, cathodes=[cathode], area_ratios=[1, 1])
+comp = Composition("Fe", anode=anode, cathodes=[cathode], area_ratios=[0.5, 0.5])
 fig = plot_single_polarization(comp, reference_electrode="SHE")
 
 # Mg-based system: nine intermetallic second-phase cathodes on one plot
@@ -293,3 +293,24 @@ Distributed under the [MIT License](LICENSE).
 ## Contact
 
 Gaoning Shi — gaoning_shi@sjtu.edu.cn
+
+
+## Paper figure reproduction
+
+From the repository root, run:
+
+```bash
+python -m pip install -r GalvCalc/paper_figures/figure_requirements.txt
+python -m GalvCalc.paper_figures.reproduce --output paper_output
+python -m unittest discover -s tests -v
+```
+
+The [figure guide](GalvCalc/paper_figures/README.md) lists the runnable panels and
+their inputs. The worked example is in `GalvCalc/examples/galvcalc_demo.ipynb`.
+
+The demonstrated use is a conditional, activation-controlled HER/dissolution
+screening model for active Mg alloys, with an Fe parameterization example.
+Transport, oxygen reduction, films and the Mg negative difference effect
+are absent. The maximum-current matrix-area partition is a modeling
+scenario, not a thermodynamic selection law. Experimental cathode inputs
+and measured-microstructure scaling do not establish independent prediction.

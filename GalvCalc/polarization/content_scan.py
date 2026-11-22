@@ -15,6 +15,7 @@ from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 import pandas as pd
+from scipy.optimize import brentq
 from pymatgen.core import Composition
 
 # Physical constants used by the fitted kinetics.
@@ -257,7 +258,21 @@ def corrosion_vs_anode_ratio(
     if len(cathode_alphas) != len(cathode_i0s):
         raise ValueError("cathode_alphas and cathode_i0s must have the same length.")
 
-    # The fitted kinetics use potentials on the SCE scale.
+    reference_electrode = reference_electrode.upper()
+    if reference_electrode not in {"SHE", "SCE"}:
+        raise ValueError("reference_electrode must be SHE or SCE")
+    if n_ratios < 2 or n_potentials < 2:
+        raise ValueError("n_ratios and n_potentials must be at least 2")
+    if not np.isclose(sum(area_fractions), 1) or any(a < 0 for a in area_fractions):
+        raise ValueError("area_fractions must be nonnegative and sum to one")
+    if any(i <= 0 or not np.isfinite(i) for i in [anode_i0, *cathode_i0s]):
+        raise ValueError("exchange currents must be finite and positive")
+    if not all(0 < a < 1 for a in [anode_alpha, *cathode_alphas]):
+        raise ValueError("transfer coefficients must be between zero and one")
+    if anode_equilibrium_potential >= cathode_equilibrium_potential:
+        raise ValueError("anode equilibrium potential must be below cathode potential")
+
+    # Compute on the requested scale; overpotentials are scale invariant.
     offset = 0.0 if reference_electrode.upper() == "SHE" else SCE_OFFSET
     e_a = anode_equilibrium_potential - offset
     e_c = cathode_equilibrium_potential - offset
@@ -269,12 +284,12 @@ def corrosion_vs_anode_ratio(
     for ra in anode_ratios:
         e_corr, i_corr = _corrosion_point_for_ratio(
             ra, anode_i0, e_a, cathode_i0s, e_c, cathode_alphas,
-            area_fractions, n_potentials,
+            area_fractions, n_potentials, anode_alpha,
         )
         i_corr_list.append(abs(i_corr))
         e_corr_list.append(e_corr)
 
-    potentials = np.array(e_corr_list) + offset
+    potentials = np.array(e_corr_list)
     return CorrosionScanResult(
         anode_ratios=anode_ratios,
         corrosion_currents=np.array(i_corr_list),
@@ -286,30 +301,29 @@ def _corrosion_point_for_ratio(ra: float, anode_i0: float, e_a: float,
                                cathode_i0s: Sequence[float], e_c: float,
                                cathode_alphas: Sequence[float],
                                area_fractions: Sequence[float],
-                               n_potentials: int) -> Tuple[float, float]:
-    """Locate E_corr / i_corr for a single anode area ratio (SCE scale).
+                               n_potentials: int, anode_alpha: float = ANODE_ALPHA) -> Tuple[float, float]:
+    """Solve charge balance on the input scale, including every cathode.
 
-    The mixed potential is found by minimizing |i_anode + i_cathode| on a
-    dense potential grid between the anode and cathode equilibrium
-    potentials.
+    n_potentials is retained for compatibility; the monotone charge-balance
+    equation is solved by a bracketed root rather than a potential-grid minimum.
     """
-    matrix_area, *rest = area_fractions
-    second_phase_area = rest[0] if rest else 0.0
-
-    potential_grid = np.linspace(e_a, e_c, n_potentials)
-
-    anode_current = _bv_anode(potential_grid, anode_i0, e_a, ANODE_ALPHA, matrix_area * ra)
-    cathode_current = _bv_cathode(
-        potential_grid, cathode_i0s[0], e_c, cathode_alphas[0], matrix_area * (1 - ra)
-    )
-    if second_phase_area > 0 and len(cathode_i0s) > 1:
-        cathode_current += _bv_cathode(
-            potential_grid, cathode_i0s[1], e_c, cathode_alphas[1], second_phase_area
-        )
-
-    total_current = anode_current + cathode_current
-    min_idx = int(np.argmin(np.abs(total_current)))
-    return float(potential_grid[min_idx]), float(anode_current[min_idx])
+    def anode(e):
+        return float(_bv_anode(np.asarray(e), anode_i0, e_a, anode_alpha,
+                               area_fractions[0] * ra))
+    def net(e):
+        current = anode(e)
+        for j, (i0, alpha, area) in enumerate(zip(cathode_i0s, cathode_alphas, area_fractions)):
+            active_area = area * (1 - ra) if j == 0 else area
+            current += float(_bv_cathode(np.asarray(e), i0, e_c, alpha, active_area))
+        return current
+    lo, hi = net(e_a), net(e_c)
+    if lo == 0:
+        root = e_a
+    elif hi == 0:
+        root = e_c
+    else:
+        root = brentq(net, e_a, e_c, xtol=1e-13)
+    return float(root), anode(root)
 
 
 def max_corrosion_in_domain(
@@ -387,7 +401,7 @@ def scan_corrosion_vs_content(
             cathode_i0s=params["cathode_i0s"],
             cathode_equilibrium_potential=params["cathode_equilibrium_potential"],
             area_fractions=params["area_fractions"],
-            **scan_kwargs,
+            **{**{k: params[k] for k in ("anode_alpha", "cathode_alphas") if k in params}, **scan_kwargs},
         )
         ra_at_max, i_corr_max, e_corr_at_max = max_corrosion_in_domain(result, domain)
 

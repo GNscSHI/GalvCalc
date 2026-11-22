@@ -408,6 +408,8 @@ def predict(adsorption_structures):
         'BM', 'MV', 'OS', 'UOE'
     ]
 
+    # Use the same explicit column order on both sides of the prediction.
+    X_train = train_df[features]
     X_test = df_new[features]
     model = TabPFNRegressor(
         random_state=42,

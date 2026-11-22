@@ -349,19 +349,38 @@ class PolarizationCurvePlotter:
     # ------------------------------------------------------------------ #
     # Corrosion point
     # ------------------------------------------------------------------ #
+    def evaluate_currents(self, composition: Composition, potential):
+        """Return anodic, cathodic and net currents on the requested scale.
+
+        Potential values use this plotter's reference electrode; electrode
+        equilibrium-potential inputs always use SHE. For current per total
+        surface area, the supplied weights must sum to one. Historical
+        notebooks also use unnormalized area weights, which are retained
+        without rescaling for backward compatibility.
+        """
+        if len(composition.area_ratios) != 1 + len(composition.cathodes):
+            raise ValueError("one area is required for every electrode")
+        if any(a < 0 or not np.isfinite(a) for a in composition.area_ratios) or sum(composition.area_ratios) <= 0:
+            raise ValueError("electrode area weights must be finite, nonnegative and have positive sum")
+        potential = np.asarray(potential, dtype=float)
+        anode = self._butler_volmer_anode(potential, composition.anode, composition.area_ratios[0])
+        cathode = np.zeros_like(potential)
+        for i, electrode in enumerate(composition.cathodes):
+            cathode += self._butler_volmer_cathode(potential, electrode, composition.area_ratios[i + 1])
+        return anode, cathode, anode + cathode
+
+    def corrosion_point(self, composition: Composition):
+        """Solve the mixed-potential charge balance by a bracketed root."""
+        from scipy.optimize import brentq
+        electrodes = [composition.anode, *composition.cathodes]
+        lo = self._convert_potential(min(e.equilibrium_potential for e in electrodes))
+        hi = self._convert_potential(max(e.equilibrium_potential for e in electrodes))
+        root = brentq(lambda e: float(self.evaluate_currents(composition, e)[2]), lo, hi, xtol=1e-13)
+        return root, float(self.evaluate_currents(composition, root)[0])
+
     def _calculate_corrosion_point(self, composition: Composition,
                                    potential_range: np.ndarray) -> Tuple[float, float]:
-        """Locate the mixed potential (E_corr) and anodic current (i_corr)."""
-        anode_current = self._butler_volmer_anode(potential_range, composition.anode, composition.area_ratios[0])
-        cathode_current = np.zeros_like(potential_range)
-
-        for i, cathode in enumerate(composition.cathodes):
-            cathode_current += self._butler_volmer_cathode(potential_range, cathode, composition.area_ratios[i + 1])
-
-        total_current = anode_current + cathode_current
-        min_idx = np.argmin(np.abs(total_current))
-
-        return potential_range[min_idx], anode_current[min_idx]
+        return self.corrosion_point(composition)
 
     # ------------------------------------------------------------------ #
     # Plotting
@@ -671,12 +690,12 @@ class PolarizationCurvePlotter:
 # are reported in the manuscript as "10e-X", i.e. i0 = 10^(-X). Area ratios
 # follow the order [alpha-Mg anode, alpha-Mg HER cathode, second-phase
 # cathode] and sum to one for every composition. Potentials are given on
-# the SCE scale used by the manuscript (pH ~10.3, E_c0 = -0.61 V).
+# the SHE scale (pH ~10.3, E_c0 = -0.61 V).
 
 MG_SECOND_PHASE_ANODE_ALPHA = 0.55    # fixed anodic transfer coefficient
 MG_HER_ALPHA = 0.77                   # HER transfer coefficient on Mg
 MG_HER_I0 = 10 ** -8.1                # exchange current tagging the Mg HER cathode
-MG_HER_EQUILIBRIUM_POTENTIAL = -0.61  # V vs. SCE (pH ~10.3)
+MG_HER_EQUILIBRIUM_POTENTIAL = -0.61  # V vs. SHE (pH ~10.3)
 
 
 def mg_second_phase_example() -> List[Composition]:
@@ -690,7 +709,7 @@ def mg_second_phase_example() -> List[Composition]:
     """
     anode = ElectrodeParameters(
         exchange_current=6e-23,
-        equilibrium_potential=-2.37,  # V vs. SCE (paper scale)
+        equilibrium_potential=-2.37,  # V vs. SHE
         alpha=MG_SECOND_PHASE_ANODE_ALPHA,
         name="Mg/Mg2+",
         label=r"Mg/Mg$^{2+}$",
@@ -754,6 +773,7 @@ def plot_mg_second_phases(
     n_potentials: int = 50000,
     show_corrosion_points: bool = False,
     title: Optional[str] = None,
+    reference_electrode: str = "SCE",
 ) -> plt.Figure:
     """Reproduce the manuscript's multi-second-phase polarization figure.
 
@@ -800,7 +820,11 @@ def plot_mg_second_phases(
     legend_font = {"family": "Times New Roman", "weight": "light", "size": 18}
     ticks_font = fm.FontProperties(family="Times New Roman", size=18, weight="light")
 
-    plt.ylabel("E (V vs. SCE)", label_font, labelpad=5)
+    reference_electrode = reference_electrode.upper()
+    if reference_electrode not in {"SHE", "SCE"}:
+        raise ValueError("reference_electrode must be 'SCE' or 'SHE'")
+    display_offset = .241 if reference_electrode == "SCE" else 0.
+    plt.ylabel(f"E (V vs. {reference_electrode})", label_font, labelpad=5)
     plt.xlabel(r"i $\mathregular{(A\cdot cm^{-2})}$", label_font, labelpad=5)
 
     ax = plt.gca()
@@ -830,7 +854,7 @@ def plot_mg_second_phases(
             0.158 * I_a00 * np.exp(2 * alpha_a * n * F * (U - E_a00) / (R * T))
             - 0.842 * I_c00 * np.exp(-(1 - alpha_c00) * n * F * (U - E_c00) / (R * T))
         )
-        plt.plot(np.log10(mg_curve), U,
+        plt.plot(np.log10(mg_curve), U - display_offset,
                  label=r"$\mathregular{\alpha_{Mg}}$", lw=2, color="k")
 
     colors = ["#A47DC0", "#989EDC", "#36718A", "#96BAC9", "#38917F",
@@ -876,7 +900,7 @@ def plot_mg_second_phases(
         net = np.abs(net)
 
         color = colors[w % len(colors)]
-        plt.plot(np.log10(net), U,
+        plt.plot(np.log10(net), U - display_offset,
                  label=comp.label or comp.name, lw=2, c=color)
 
         # ---- corrosion point: minimum |Ia + Ic| on a dense grid ----
@@ -894,7 +918,7 @@ def plot_mg_second_phases(
             )
         total_grid = np.abs(Ia_grid + Ic_grid)
         idx = int(np.argmin(total_grid))
-        E_corr = float(E_grid[idx])
+        E_corr = float(E_grid[idx]) - display_offset
         I_corr = float(Ia_grid[idx])
         corrosion_points.append(
             {"name": comp.name, "E_corr": E_corr, "i_corr": I_corr}

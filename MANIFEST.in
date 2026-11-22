@@ -4,7 +4,11 @@ include pyproject.toml
 recursive-include GalvCalc/examples *.poscar *.vasp *.csv *.ipynb *.png
 recursive-include GalvCalc/predictor *.json *.xlsx *.pkl *.pth.tar *.md
 recursive-include GalvCalc/assets *.tif
-prune tests
+recursive-include tests *.py
+recursive-include GalvCalc/paper_figures/data *.csv *.json
+include GalvCalc/paper_figures/README.md
+include GalvCalc/paper_figures/figure_requirements.txt
+recursive-include GalvCalc/paper_figures/source_notebooks *.json
 prune GalvCalc/examples/H_adsorption_analysis
 prune GalvCalc/examples/surfaces_output
 exclude GalvCalc/examples/demo_output/*.csv

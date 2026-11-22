@@ -1,0 +1,133 @@
+{
+  "previous_Ctot_cm2": 31622776601.683792,
+  "adopted_Ctot_cm2": 60000000000.0,
+  "common_log10_shift": 0.2781512503836437,
+  "selection": "One moderate shared calibration of the overall current scale; no phase-specific prefactors.",
+  "BEP_coefficients_changed": false,
+  "previous_effective_work_function_offsets_retained": true,
+  "author_work_function_overrides": [
+    {
+      "phase": "Mg24Y5",
+      "miller_index": "110",
+      "termination": "6",
+      "site": "H17",
+      "work_function_eV": "3.558",
+      "previous_model_work_function_eV": "3.507708787918091"
+    },
+    {
+      "phase": "Mg12La",
+      "miller_index": "100",
+      "termination": "1",
+      "site": "H6",
+      "work_function_eV": "3.813",
+      "previous_model_work_function_eV": "3.7133"
+    },
+    {
+      "phase": "Mg12La",
+      "miller_index": "111",
+      "termination": "1",
+      "site": "H25",
+      "work_function_eV": "3.812",
+      "previous_model_work_function_eV": "3.712"
+    }
+  ],
+  "baseline_metrics": {
+    "MAE_decades": 0.2999333385751785,
+    "RMSE_decades": 0.3326480550942495,
+    "mean_bias_decades": -0.06756713150394189,
+    "max_absolute_error_decades": 0.5448504932326479,
+    "predictive_R2": 0.9680724796515083,
+    "Pearson_r_squared": 0.9700032026930469
+  },
+  "leave_one_out_metrics": {
+    "MAE_decades": 0.33325926508353154,
+    "RMSE_decades": 0.36190410587581423,
+    "mean_bias_decades": -2.6645352591003756e-16,
+    "max_absolute_error_decades": 0.5303148463652292,
+    "predictive_R2": 0.9622095351763259,
+    "Pearson_r_squared": 0.9627687427153226
+  },
+  "phase_comparison": [
+    {
+      "phase": "Mg",
+      "previous_log10_i0": -8.687,
+      "current_log10_i0": -8.40876404105538,
+      "experimental_log10_i0": -8.106,
+      "previous_absolute_error": 0.5809999999999995,
+      "current_absolute_error": 0.30276404105537935
+    },
+    {
+      "phase": "Mg12La",
+      "previous_log10_i0": -8.168,
+      "current_log10_i0": -8.492096411253831,
+      "experimental_log10_i0": -8.739,
+      "previous_absolute_error": 0.5710000000000015,
+      "current_absolute_error": 0.2469035887461697
+    },
+    {
+      "phase": "Mg2Al3",
+      "previous_log10_i0": -6.789,
+      "current_log10_i0": -6.510707377888279,
+      "experimental_log10_i0": -6.271,
+      "previous_absolute_error": 0.5179999999999998,
+      "current_absolute_error": 0.239707377888279
+    },
+    {
+      "phase": "MgZn2",
+      "previous_log10_i0": -5.707,
+      "current_log10_i0": -5.428850493232648,
+      "experimental_log10_i0": -4.884,
+      "previous_absolute_error": 0.8229999999999995,
+      "current_absolute_error": 0.5448504932326479
+    },
+    {
+      "phase": "Mg2Ca",
+      "previous_log10_i0": -12.266,
+      "current_log10_i0": -11.987610384945055,
+      "experimental_log10_i0": -11.682,
+      "previous_absolute_error": 0.5839999999999996,
+      "current_absolute_error": 0.3056103849450551
+    },
+    {
+      "phase": "Mg24Y5",
+      "previous_log10_i0": -7.829,
+      "current_log10_i0": -7.550426003087343,
+      "experimental_log10_i0": -7.596,
+      "previous_absolute_error": 0.23299999999999965,
+      "current_absolute_error": 0.0455739969126574
+    },
+    {
+      "phase": "Mg3Nd",
+      "previous_log10_i0": -9.455,
+      "current_log10_i0": -9.17657005327424,
+      "experimental_log10_i0": -8.732,
+      "previous_absolute_error": 0.7230000000000008,
+      "current_absolute_error": 0.4445700532742407
+    },
+    {
+      "phase": "Mg2Si",
+      "previous_log10_i0": -8.891,
+      "current_log10_i0": -8.6131894894785,
+      "experimental_log10_i0": -9.02,
+      "previous_absolute_error": 0.12899999999999956,
+      "current_absolute_error": 0.40681051052149897
+    },
+    {
+      "phase": "Mg12Ce",
+      "previous_log10_i0": -8.241,
+      "current_log10_i0": -7.963319277888698,
+      "experimental_log10_i0": -8.325,
+      "previous_absolute_error": 0.08399999999999963,
+      "current_absolute_error": 0.3616807221113012
+    },
+    {
+      "phase": "Mg17Al12",
+      "previous_log10_i0": -10.953,
+      "current_log10_i0": -10.675137782935444,
+      "experimental_log10_i0": -10.776,
+      "previous_absolute_error": 0.1769999999999996,
+      "current_absolute_error": 0.10086221706455589
+    }
+  ],
+  "screening_rows_updated": 178
+}
