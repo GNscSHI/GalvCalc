@@ -16,7 +16,6 @@ from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 import numpy as np
 import pandas as pd
 from scipy.optimize import brentq
-from pymatgen.core import Composition
 
 # Physical constants used by the fitted kinetics.
 FARADAY = 96485.0  # C/mol
@@ -76,6 +75,8 @@ def wt_to_vol_fraction(
     """
     if wt_solute <= 0:
         return 0.0
+
+    from pymatgen.core import Composition
 
     phase = Composition(phase_formula)
     if solute_element is None:

@@ -128,7 +128,7 @@ def fig4_adapter(scope,capture):
             alphas=alpha_c[w] if np.ndim(alpha_c[w]) else [alpha_c[w]]
             for i,i0 in enumerate(I_c0[w]):cur+=forward(i0,E_c0,.77 if i==0 else alphas[i-1],areas[i+1],False)
             plt.plot(np.log10(abs(cur)),u,lw=1.5,c=colors[w])
-            capture.append(dict(matrix_i0=I_a0[w],cathode_i0s=I_c0[w],areas=areas,alpha_second=alphas))
+            capture.append(dict(alloy=legend[w+1],matrix_i0=I_a0[w],cathode_i0s=I_c0[w],areas=areas,alpha_second=alphas))
         plt.legend(legend,frameon=False,loc='upper left',prop={'family':'Times New Roman','weight':'light','size':12})
         return 0
     return draw

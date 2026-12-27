@@ -6,7 +6,6 @@ from pathlib import Path
 
 from .reproduce_fig2c import reproduce as fig2c
 from .reproduce_original import BASE, fig3, fig4
-from .wulff_exchange import reproduce as fig2b
 
 
 def main():
@@ -21,6 +20,7 @@ def main():
     try:
         os.chdir(BASE / "data")
         if "2" in args.figures:
+            from .wulff_exchange import reproduce as fig2b
             fig2b(output)
             fig2c(output)
         if "3" in args.figures:

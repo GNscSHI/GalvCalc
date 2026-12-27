@@ -45,6 +45,21 @@ def reproduce(output):
             lines=fig.axes[0].lines
             assert np.allclose(lines[0].get_ydata(),scope['y1_smooth'])
             assert np.allclose(lines[1].get_ydata(),scope[f'y{k}_smooth'])
+            # Preserve both k curves in S8. Fig. 4 shows only the adjusted scan.
+            save(fig,output,"FigS8"+panel[-1])
+            ax=fig.axes[0]
+            lines[0].remove()
+            ax.lines[0].set(linestyle="-",label="Calculated")
+            if panel=="Fig4c":
+                # Approximate ordinate digitized from the manuscript panel.
+                scope["data_all"]["Yuan et al."]=[(3.0,20.6)]
+                ax.scatter([3.0],[20.6],label="Yuan et al.",marker="s",s=50,color="#A2D3A3")
+            else:
+                from matplotlib.markers import MarkerStyle
+                tri=MarkerStyle("^")
+                ax.collections[1].set_paths([tri.get_path().transformed(tri.get_transform())])
+                ax.collections[1].set_color("#95BAC9")
+            ax.legend(fontsize=18,frameon=False,loc="upper left")
             experiments=[dict(reference=label,solute_wt_percent=x,icorr_uA_cm2=y)
                          for label,points in scope['data_all'].items() for x,y in points]
             pd.DataFrame(experiments).to_csv(output/f'{panel}_experiments.csv',index=False)
