@@ -6,7 +6,7 @@ from GalvCalc.cathode.estimate_ic0 import ic0_mg,C0,LEGACY_C0
 from GalvCalc.polarization import corrosion_vs_anode_ratio, ElectrodeParameters as EP, Composition, PolarizationCurvePlotter
 from GalvCalc.polarization.area_ratio import AreaRatioAnalyzer,AreaRatioParameters
 
-class RevisionRegression(unittest.TestCase):
+class ElectrochemistryTests(unittest.TestCase):
     def params(self,**kw):
         return dict(anode_i0=6e-23,anode_equilibrium_potential=-2.37,cathode_i0s=[10**-8.1],cathode_equilibrium_potential=-.61,area_fractions=[1],n_ratios=11,n_potentials=101,**kw)
     def test_reference_scale_and_current_invariance(self):

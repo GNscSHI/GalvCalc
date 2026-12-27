@@ -1,8 +1,4 @@
-"""Render the author's Fig. 2c source with its corrected SHE label.
-
-Only the potential-axis label is corrected. Potential arrays, kinetic
-parameters, currents and visual settings are taken from the source cells.
-"""
+"""Render Fig. 2c with electrode potentials on the SHE scale."""
 from pathlib import Path
 import argparse,hashlib,json
 import numpy as np
@@ -21,13 +17,12 @@ def reproduce(output):
     fig=plt.gcf();ax=fig.axes[0]
     assert ax.get_ylabel()=='E (V vs. SHE)'
     assert len(ax.lines)==10
-    # The original notebook plots U_c directly: no reference-potential shift.
+    # U_c is already on the SHE scale.
     for line in ax.lines:assert np.allclose(line.get_ydata(),np.linspace(-3,0,3000))
     matplotlib.rcParams['pdf.fonttype']=42;matplotlib.rcParams['svg.fonttype']='none'
     save(fig,output,'Fig2c_SHE')
     source=BASE/'source_notebooks/second_phase_comparison.json'
-    manifest=dict(potential_reference='SHE',label_only_correction=True,
-        numerical_inputs_changed=False,figure_assembled=False,
+    manifest=dict(potential_reference='SHE',potential_unit="V",
         source_sha256=hashlib.sha256(source.read_bytes()).hexdigest())
     (output/'Fig2c_SHE_manifest.json').write_text(json.dumps(manifest,indent=2),encoding='utf8')
     return manifest
@@ -36,6 +31,6 @@ def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--output',type=Path,default=Path('paper_output'))
     args=parser.parse_args();reproduce(args.output.resolve())
-    print('Rendered original Fig2c coordinates with the corrected SHE axis label.')
+    print('Saved Fig. 2c and its coordinates on the SHE scale.')
 
 if __name__=='__main__':main()

@@ -1,8 +1,7 @@
-"""Reproduce the supplied Nd/La k=1 and corrected-k cached current scans.
+"""Render Mg–Nd and Mg–La composition scans for Figs. 4c,d and S8c,d.
 
-Uses the last nonempty plotting cells verbatim, including their three-point
-linear Savitzky-Golay display smoothing. Raw 25-point data and actual plotted
-coordinates are exported separately; quantitative data are never smoothed.
+The lines use a three-point linear Savitzky–Golay filter for display.
+Each scan exports the 25 raw points and the plotted coordinates separately.
 """
 from pathlib import Path
 import argparse,hashlib,json,os
@@ -66,7 +65,7 @@ def reproduce(output):
             save(fig,output,panel)
             notebooks.append(BASE/'source_notebooks'/f'{nb}.json')
     finally:os.chdir(old);plt.close('all')
-    manifest=dict(source='Supplied cached composition scans and original final plotting cells',
+    manifest=dict(source='Mg–Nd and Mg–La composition scans and plotting cells',
         points_per_scan=25,potential_reference='SCE',
         plotting_smoothing=dict(method='Savitzky-Golay',window_length=3,polynomial_order=1),
         quantitative_values='unsmoothed supplied data',
@@ -78,6 +77,6 @@ def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--output',type=Path,default=Path('paper_output'))
     args=parser.parse_args();reproduce(args.output.resolve())
-    print('Saved supplied Nd/La scans, original-style panels and experimental coordinates.')
+    print('Saved Figs. 4c,d and S8c,d with scan data and experimental coordinates.')
 
 if __name__=='__main__':main()

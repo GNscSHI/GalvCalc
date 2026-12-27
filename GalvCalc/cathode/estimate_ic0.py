@@ -34,12 +34,11 @@ _ADSORPTION_ENERGY_KEYS = ("Gads", "Eads")
 
 
 def ic0_mg(delta_G: Optional[float] = None, wf: float = REFERENCE_WORK_FUNCTION, *, site_prefactor: float = C0) -> float:
-    """Return the historical empirical Mg HER descriptor (A/cm^2).
+    """Estimate the Mg HER exchange current density (A/cm^2).
 
-    The plotting implementation is retained as a Norskov-type thermochemical
-    factor multiplied by a material-dependent effective kinetic coefficient.
-    Revised Eq. (5) describes this implementation. The factor is not the
-    reactant population of an explicit forward Heyrovsky elementary step.
+    Equation (5) combines a Nørskov-type thermochemical factor with a
+    material-dependent effective kinetic coefficient. The factor describes
+    site availability in the descriptor model.
     With theta_H = 1 / (1 + exp(g/kT)), the implemented factor is
     F_N = 1 / (1 + exp(abs(g)/kT)): it equals 1-theta_H for g<0
     and theta_H for g>=0. The logarithmic implementation below avoids

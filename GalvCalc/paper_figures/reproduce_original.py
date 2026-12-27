@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Notebook plotting helpers and original-style Fig. 3 and Fig. 4 panels."""
+"""Plotting helpers for Figs. 2–4 and the supplementary panels."""
 from pathlib import Path
 import ast,json,contextlib,io
 import numpy as np,pandas as pd
@@ -89,15 +89,13 @@ def fig3(out):
         scope={'np':np,'pd':pd,'plt':plt,'ElectrodeParameters':params,'PolarizationCurvePlotter':PolarizationCurvePlotter}
         with contextlib.redirect_stdout(io.StringIO()):exec(compile(tree,'original_polarization','exec'),scope)
         fig=scope['fig'];ax=fig.axes[0]
-        # Use the final Fe values in cell45, not the earlier cell44 iteration.
-        # Main-panel and inset ranges follow the source's final saved views.
+        # Axis limits for the Fe polarization curves.
         if metal=='fe':
             ax.set_xlim(-11,1);ax.set_xticks([-11,-7,-3,1])
             ax.set_ylim(-.6,.6);ax.set_yticks([-.6,-.2,.2,.6])
         ax.set_xticklabels([rf'$10^{{{int(t)}}}$' for t in ax.get_xticks()],fontfamily='Times New Roman',fontsize=20)
         ax.set_yticklabels([f'{t:g}' for t in ax.get_yticks()],fontfamily='Times New Roman',fontsize=20)
-        # Source final artwork contains a zoom view. Reuse the same computed
-        # line coordinates; adding the inset never changes the main data.
+        # Use the same line coordinates in the inset.
         inset=ax.inset_axes([.55,.56,.40,.37])
         for line in ax.lines:inset.plot(line.get_xdata(),line.get_ydata(),color=line.get_color(),ls=line.get_linestyle(),lw=.8)
         xr,yr=((-5,-3),(-.45,-.25)) if metal=='fe' else ((-6,-4),(-1.5,-1.3))
@@ -109,7 +107,7 @@ def fig3(out):
 def fig4_adapter(scope,capture):
     def draw(I_a0,E_a0,I_c0,E_c0,A,style='diff_wt',alpha_c=None,title=None,legend=None,
              linspace=2000,fontsize=15,include_mg=True,correction=-.14,**kw):
-        if style!='diff_wt':raise ValueError('Only the final source diff_wt panel is used.')
+        if style!='diff_wt':raise ValueError('Fig. 4a requires the diff_wt plotting mode.')
         scope['figure_set'](**kw);u=np.linspace(-3,0,linspace);she=u+.241
         plot=PolarizationCurvePlotter('SHE')
         def forward(a,ee,alpha,area,anode):

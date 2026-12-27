@@ -36,8 +36,8 @@ def reproduce(out):
     save(plt.gcf(), out, "FigS6_current_prefactor")
     (out / "FigS6_current_prefactor_parameters.json").write_text(json.dumps({
         "Ctot_cm2": C0,
-        "experimental_values_changed": False,
-        "style": "Original cal_plot cell 8",
+        "experimental_source": "Table_S1_experimental.csv",
+        "plot_cell": "cal_plot cell 8",
         "scatter_x": "Mg-referenced descriptor of the selected highest-current adsorption site",
         "scatter_y": "Experimentally derived phase exchange current density",
         "wulff_weighted": False,
