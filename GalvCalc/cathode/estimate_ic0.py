@@ -15,8 +15,10 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple, Union
 import numpy as np
 import pandas as pd
 import scipy.constants as con
-from pymatgen.analysis.wulff import WulffShape
-from pymatgen.core import Structure
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from pymatgen.core import Structure
 
 # Reference work function (eV) used to align hydrogen adsorption free
 # energies across facets with different work functions.
@@ -126,6 +128,7 @@ class facet_dependant_property:
     def _get_structure(self, bulk_or_mpid: Union[str, Structure]) -> Structure:
         """Return a Structure from a Materials Project ID or an already-built
         structure object."""
+        from pymatgen.core import Structure
         if isinstance(bulk_or_mpid, Structure):
             return bulk_or_mpid
         return self._get_mpr().get_structure_by_material_id(bulk_or_mpid)
@@ -139,6 +142,7 @@ class facet_dependant_property:
         A bulk structure supplied by the caller is kept so that Wulff
         construction does not require a Materials Project lookup.
         """
+        from pymatgen.core import Structure
         if isinstance(compound, Structure):
             self.compound = compound.reduced_formula
             self._bulk = compound
@@ -308,6 +312,7 @@ class facet_dependant_property:
             Area weight of each facet (percent, sum = 100).
         """
         struct = self._get_structure(bulk_or_mpid)
+        from pymatgen.analysis.wulff import WulffShape
         ws = WulffShape(struct.lattice, miller_index, surface_energy)
         total_area = sum(float(entry.split(":")[-1]) for entry in ws.miller_area)
         weights = [float(entry.split(":")[-1]) / total_area * 100 for entry in ws.miller_area]
@@ -488,6 +493,7 @@ class facet_dependant_property:
 
         source = self._structure_source(mp_id)
         struct = self._get_structure(source)
+        from pymatgen.analysis.wulff import WulffShape
         ws = WulffShape(struct.lattice, miller_index, surface_energy)
         total_area = sum(float(entry.split(":")[-1]) for entry in ws.miller_area)
         weights = [float(entry.split(":")[-1]) / total_area * 100 for entry in ws.miller_area]

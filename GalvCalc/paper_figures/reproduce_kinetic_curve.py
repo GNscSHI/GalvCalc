@@ -21,7 +21,10 @@ def reproduce(out):
     out = Path(out)
     out.mkdir(parents=True, exist_ok=True)
     data = pd.read_csv(BASE / "data/s6_selected_sites.csv")
+    data = data.merge(pd.read_csv(BASE / "data/Table_S1_experimental.csv"),
+                      on="phase", validate="one_to_one")
     scope = {
+        "exp_i0": data.log10_i0_experimental.to_numpy(),
         "np": np, "pd": pd, "plt": plt, "adjust_text": lambda *args, **kwargs: None,  # The notebook sets every label position manually afterward.
         "cal_G": data.g_eV.to_numpy(),
         "ic0": lambda delta_G, negative=1: (ic0_mg(delta_G, site_prefactor=C0), delta_G),

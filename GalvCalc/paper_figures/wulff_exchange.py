@@ -1,9 +1,6 @@
 """Recalculate Fig. 2b from the adopted full-precision facet inputs."""
 
-from functools import reduce
-from math import gcd
 from pathlib import Path
-import re
 
 import matplotlib.pyplot as plt
 import numpy as np
@@ -13,15 +10,6 @@ from GalvCalc.cathode.estimate_ic0 import C0, REFERENCE_WORK_FUNCTION, ic0_mg
 from .reproduce_original import parity_panel
 
 DATA = Path(__file__).resolve().parent / "data"
-
-
-def formula_key(formula):
-    """Canonical composition key for alternate formula orderings."""
-    counts = {}
-    for element, count in re.findall(r"([A-Z][a-z]*)(\d*)", formula):
-        counts[element] = counts.get(element, 0) + int(count or 1)
-    divisor = reduce(gcd, counts.values())
-    return tuple(sorted((element, count // divisor) for element, count in counts.items()))
 
 
 def calculate_fig2b():

@@ -38,6 +38,7 @@ class FixedLabelPlot(DropSave):
 
 def parity_panel(table, current_column, energy_column):
     execute("cal_plot", 4, {
+        "exp_i0": table.log10_i0_experimental.to_numpy(),
         "cal_i0": table[current_column].to_numpy(),
         "cal_G": table[energy_column].to_numpy(),
         "adjust_text": lambda *args, **kwargs: None,
@@ -133,14 +134,48 @@ def fig4_adapter(scope,capture):
         return 0
     return draw
 
-def fig4(out):
+def polarization_panels(out):
+    """Render Fig. 4a,b and the corresponding supplementary comparison."""
     scope={'np':np,'pd':pd,'plt':plt}
     tree=ast.parse(source('Al_Y_Zn_Nd_La_all',0))
     tree.body=[n for n in tree.body if isinstance(n,(ast.Import,ast.ImportFrom)) or isinstance(n,ast.FunctionDef) and n.name=='figure_set']
     exec(compile(tree,'original_style','exec'),scope)
     capture=[];scope['plot_polarization_curve']=fig4_adapter(scope,capture)
-    execute('Al_Y_Zn_Nd_La_all',21,scope,DropSave());save(plt.gcf(),out,'Fig4a')
+    execute('Al_Y_Zn_Nd_La_all',21,scope,DropSave())
+    save(plt.gcf(),out,'Fig4a')
     execute('Al_Y_Zn_Nd_La_all',22,scope,DropSave());save(plt.gcf(),out,'Fig4b')
     (out/'Fig4a_notebook_inputs.json').write_text(json.dumps(capture,indent=2),encoding='utf8')
+    # S10(a,c) share the Fig. 4a,b coordinates. Only panel b needs a new run.
+    import shutil
+    for source_name, panel in (("Fig4a","FigS10a"),("Fig4b","FigS10c")):
+        for suffix in (".png", ".pdf", ".svg", "_source.csv"):
+            shutil.copyfile(out/(source_name+suffix),out/(panel+suffix))
+
+    calculated = []
+    draw = fig4_adapter(scope, calculated)
+
+    def draw_s10b(ia, ea, ic, ec, areas, *args, **kwargs):
+        # Figure-specific log10(i0 / (A cm^-2)) and matrix anodic shares.
+        # The ternary Mg3Nd term differs from that of binary Mg-3Nd.
+        inputs = {
+            "Mg-3Nd": (0.26625, [-9.177]),
+            "Mg-1La": (0.7987, [-8.492]),
+            "Mg-5Y-0.5Nd": (0.9912, [-7.550, -9.455]),
+        }
+        for j, name in enumerate(kwargs["legend"][1:]):
+            share, log_i = inputs[name]
+            matrix = 1 - sum(areas[j][2:])
+            areas[j][:2] = [matrix*share, matrix*(1-share)]
+            ic[j][1:] = [10**value for value in log_i]
+        return draw(ia, ea, ic, ec, areas, *args, **kwargs)
+
+    scope["plot_polarization_curve"] = draw_s10b
+    execute("Al_Y_Zn_Nd_La_all",21,scope,DropSave())
+    save(plt.gcf(),out,"FigS10b")
+    (out/"FigS10b_inputs.json").write_text(json.dumps(calculated,indent=2),encoding="utf8")
+
+
+def fig4(out):
+    polarization_panels(out)
     from .reproduce_composition_scans import reproduce as reproduce_cached_scans
     reproduce_cached_scans(out)

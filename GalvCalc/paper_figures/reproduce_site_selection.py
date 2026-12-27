@@ -11,38 +11,30 @@ import numpy as np
 import pandas as pd
 
 from GalvCalc.cathode.estimate_ic0 import C0, REFERENCE_WORK_FUNCTION, ic0_mg
-from .wulff_exchange import calculate_fig2b, formula_key
+from .wulff_exchange import calculate_fig2b
 from .reproduce_original import parity_panel
 
 BASE = Path(__file__).resolve().parent
 OUTPUT = Path("paper_output")
 
 
-def load_candidates(path, formula, site):
-    data = pd.read_csv(path, dtype={"miller_index": str, "termination": str})
-    data["formula_key"] = data[formula].map(formula_key)
-    data["site"] = data[site].str.removesuffix(".vasp")
-    return {
-        (key, miller, termination): rows
-        for (key, miller, termination), rows in data.groupby(
-            ["formula_key", "miller_index", "termination"], sort=False
-        )
-    }
-
-
 def calculate():
     reference, adopted = calculate_fig2b()
-    dft = load_candidates(BASE / "data/adsorption_sites.csv", "formula", "ads_position")
-    predicted = load_candidates(BASE / "data/wulff_site_candidates.csv", "phase", "site")
+    sites = pd.read_csv(BASE / "data/s5_site_energies.csv",
+                        dtype={"miller_index": str, "termination": str})
+    keys = ["phase", "miller_index", "termination", "origin"]
+    if sites.duplicated(["origin", "source_row"]).any():
+        raise ValueError("Duplicate site input record")
+    groups = dict(tuple(sites.groupby(keys, sort=False)))
+    if set(groups) != set(adopted[keys].itertuples(index=False, name=None)):
+        raise ValueError("Fig. S5 and Fig. 2b require the same facets and origins")
     facet_rows = []
     for row in adopted.itertuples(index=False):
-        key = (formula_key(row.phase), row.miller_index, row.termination)
-        if row.origin == "original_DFT":
-            pool = dft[key].copy()
-            correction = 0.17 if row.phase == "MgZn2" else 0.19
-            pool["G_H_PZC_eV"] = pool.Eads + correction
-        else:
-            pool = predicted[key].copy()
+        pool = groups[row.phase, row.miller_index, row.termination, row.origin].copy()
+        match = (pool.site == row.site) & np.isclose(pool.G_H_PZC_eV, row.G_H_PZC_eV,
+                                                     atol=1e-10, rtol=0)
+        if not match.any():
+            raise ValueError(f"Missing Fig. 2b site in {row.phase} {row.miller_index}")
         # Use the same termination and work function as the adopted Fig. 2b.
         # Current at each alternative site is evaluated with the same kernel.
         pool["phi_eV"] = row.work_function_eV
@@ -54,6 +46,7 @@ def calculate():
         facet_rows.append({
             "phase": row.phase, "miller_index": row.miller_index,
             "termination": row.termination, "selected_site": selected.site,
+            "source_row": selected.source_row,
             "Fig2b_adopted_site": row.site, "site_candidates": len(pool),
             "origin": row.origin, "G_H_PZC_eV": selected.G_H_PZC_eV,
             "G_H_0_eV": selected.g_eV, "work_function_eV": selected.phi_eV,
